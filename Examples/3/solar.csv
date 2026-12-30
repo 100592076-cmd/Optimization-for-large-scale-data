@@ -1,0 +1,325 @@
+{
+ "cells": [
+  {
+   "attachments": {},
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Automatic differentiation\n",
+    "### Trial with simple neural network\n",
+    "\n",
+    "Two imputs, one hidden layer with two neurons and one single output layer:\n",
+    "\n",
+    "![figure](scheme.png)\n",
+    "\n",
+    "Activation function:\n",
+    "$$\\sigma(x)=\\frac{1}{1+e^{-x}}$$\n",
+    "\n",
+    "\\begin{align}\n",
+    "&z_1=w_{11}x_1+w_{21}x_2+b_1\\\\\n",
+    "&z_2=w_{12}x_1+w_{22}x_2+b_2\\\\\n",
+    "&a_1=\\sigma (z_1)\\\\\n",
+    "&a_2=\\sigma (z_2)\\\\\n",
+    "&\\hat{y}=\\beta_1 a_1 + \\beta_2 a_2 + b_y\n",
+    "\\end{align}\n",
+    "\n",
+    "where $x_1,x_2,y \\in \\mathbb{R}^N$ and also $z_1,z_2,a_1,a_2, \\hat{y} \\in \\mathbb{R}^N$. \n",
+    "\n",
+    "The parameters to estimate are $w_{11},w_{21},w_{12},w_{22},b_1, b_2, \\beta_1, \\beta_2, b_y \\in \\mathbb{R}$\n",
+    "\n",
+    "The Loss function is:\n",
+    "\n",
+    "$$C=\\frac{1}{2}\\sum_{i=1}^N \\left(y_i-\\hat{y}_i\\right)^2$$\n",
+    "\n",
+    "#### Computation of partial derivatives:\n",
+    "\n",
+    "we apply the chain rule, for instance\n",
+    "\\begin{align}\n",
+    "&\\frac{\\partial C}{\\partial w_{11}}=\\sum_{i=1}^{N}\\frac{\\partial C}{\\partial \\hat{y}_i}\\frac{\\partial \\hat{y}_i}{\\partial a_{1i}}\\frac{\\partial a_{1i}}{\\partial z_{1i}}\\frac{\\partial z_{1i}}{\\partial w_{11}}\n",
+    "\\end{align}\n",
+    "\n",
+    "Considering this:\n",
+    "\\begin{align}\n",
+    "&\\frac{\\partial C}{\\partial w_{11}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\beta_1 \\sigma(z_1)(1-\\sigma(z_1))x_{1i}\\\\\n",
+    "&\\frac{\\partial C}{\\partial w_{21}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\beta_1 \\sigma(z_1)(1-\\sigma(z_1))x_{2i}\\\\\n",
+    "&\\frac{\\partial C}{\\partial w_{12}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\beta_2 \\sigma(z_2)(1-\\sigma(z_2))x_{1i}\\\\\n",
+    "&\\frac{\\partial C}{\\partial w_{22}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\beta_2 \\sigma(z_2)(1-\\sigma(z_2))x_{2i}\\\\\n",
+    "&\\frac{\\partial C}{\\partial \\beta_{1}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\sigma(z_1)\\\\\n",
+    "&\\frac{\\partial C}{\\partial \\beta_{2}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\sigma(z_2)\\\\\n",
+    "&\\frac{\\partial C}{\\partial b_{1}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\beta_1 \\sigma(z_1)(1-\\sigma(z_1))\\\\\n",
+    "&\\frac{\\partial C}{\\partial b_{2}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right) \\beta_2 \\sigma(z_2)(1-\\sigma(z_2))\\\\\n",
+    "&\\frac{\\partial C}{\\partial b_{y}}=-\\sum_{i=1}^{N} \\left(y_i-\\hat{y}_i\\right)\n",
+    "\\end{align}\n",
+    "\n",
+    "The gradient descent iterations are then computed as:\n",
+    "\n",
+    "\\begin{align}\n",
+    "&w_{11}=w_{11}-\\eta\\frac{\\partial C}{\\partial w_{11}}\\\\\n",
+    "&w_{12}=w_{12}-\\eta\\frac{\\partial C}{\\partial w_{12}}\\\\\n",
+    "&w_{21}=w_{21}-\\eta\\frac{\\partial C}{\\partial w_{21}}\\\\\n",
+    "&w_{22}=w_{22}-\\eta\\frac{\\partial C}{\\partial w_{22}}\\\\\n",
+    "&\\beta_1=\\beta_1-\\eta\\frac{\\partial C}{\\partial \\beta_{1}}\\\\\n",
+    "&\\beta_2=\\beta_2-\\eta\\frac{\\partial C}{\\partial \\beta_{2}}\\\\\n",
+    "&b_1=b_1-\\eta\\frac{\\partial C}{\\partial b_{1}}\\\\\n",
+    "&b_2=b_2-\\eta\\frac{\\partial C}{\\partial b_{2}}\\\\\n",
+    "&b_y=b_y-\\eta\\frac{\\partial C}{\\partial b_{y}}\\\\\n",
+    "\\end{align}\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "import matplotlib\n",
+    "import matplotlib.pyplot as plt"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "#Generate data\n",
+    "n=1000 #sample size\n",
+    "x=np.random.uniform(size=(n,2))\n",
+    "error=np.random.normal(size=n)*0.1\n",
+    "x_1=x[:,0]\n",
+    "x_2=x[:,1]\n",
+    "y=2*(x_1+1)**3-(x_2-1)**2+error\n",
+    "#y=2*(x_1+1)-2*(x_1-2)+error"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.scatter(x_1,y)\n",
+    "plt.scatter(x_2,y)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "#activation function\n",
+    "def sig(x):\n",
+    "    return 1/(1+np.exp(-x))"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "#linear combinations on each neuron\n",
+    "def z_1(w_11,w_21,x_1,x_2,b_1):\n",
+    "    return w_11*x_1+w_21*x_2+b_1\n",
+    "\n",
+    "def z_2(w_12,w_22,x_1,x_2,b_2):\n",
+    "    return w_12*x_1+w_22*x_2+b_2\n",
+    "\n",
+    "def y_bar(a_1,a_2,beta_1,beta_2,b_y):\n",
+    "    return(beta_1*a_1+beta_2*a_2+b_y)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "#random initialization of coefficients\n",
+    "w_11=np.random.uniform()\n",
+    "w_12=np.random.uniform()\n",
+    "w_21=np.random.uniform()\n",
+    "w_22=np.random.uniform()\n",
+    "b_1=np.random.uniform()\n",
+    "b_2=np.random.uniform()\n",
+    "beta_1=np.random.uniform()\n",
+    "beta_2=np.random.uniform()\n",
+    "b_y=np.random.uniform()\n",
+    "\n",
+    "vector_w_11=[]\n",
+    "vector_w_12=[]\n",
+    "vector_w_21=[]\n",
+    "vector_w_22=[]\n",
+    "vector_b_1=[]\n",
+    "vector_b_2=[]\n",
+    "vector_beta_1=[]\n",
+    "vector_beta_2=[]\n",
+    "vector_b_y=[]\n",
+    "vector_loss=[]\n",
+    "\n",
+    "#step\n",
+    "eta=0.0001\n",
+    "#niter\n",
+    "n_iter=10"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "for i in np.arange(n_iter):\n",
+    "    \n",
+    "    #forward pass: evaluation of the intermediate variables\n",
+    "    zz_1=z_1(w_11,w_21,x_1,x_2,b_1)\n",
+    "    zz_2=z_2(w_12,w_22,x_1,x_2,b_2)\n",
+    "    yy_bar=y_bar(sig(zz_1),sig(zz_2),beta_1,beta_2,b_y)\n",
+    "    Loss=np.linalg.norm(y-yy_bar)\n",
+    "\n",
+    "    #backward pass: computation of partial derivatives\n",
+    "    part_w_11=-np.sum((y-yy_bar)*beta_1*sig(zz_1)*(1-sig(zz_1))*x_1)\n",
+    "    part_w_21=-np.sum((y-yy_bar)*beta_1*sig(zz_1)*(1-sig(zz_1))*x_2)\n",
+    "    part_w_12=-np.sum((y-yy_bar)*beta_2*sig(zz_2)*(1-sig(zz_2))*x_1)\n",
+    "    part_w_22=-np.sum((y-yy_bar)*beta_2*sig(zz_2)*(1-sig(zz_2))*x_2)\n",
+    "    part_beta_1=-np.sum((y-yy_bar)*sig(zz_1))\n",
+    "    part_beta_2=-np.sum((y-yy_bar)*sig(zz_2))\n",
+    "    part_b_1=-np.sum((y-yy_bar)*beta_1*sig(zz_1)*(1-sig(zz_1)))\n",
+    "    part_b_2=-np.sum((y-yy_bar)*beta_2*sig(zz_2)*(1-sig(zz_2)))\n",
+    "    part_b_y=-np.sum(y-yy_bar)\n",
+    "\n",
+    "\n",
+    "    #performing the step\n",
+    "    w_11=w_11-eta*part_w_11\n",
+    "    w_21=w_21-eta*part_w_21\n",
+    "    w_12=w_12-eta*part_w_12\n",
+    "    w_22=w_22-eta*part_w_22\n",
+    "    beta_1=beta_1-eta*part_beta_1\n",
+    "    beta_2=beta_2-eta*part_beta_2\n",
+    "    b_1=b_1-eta*part_b_1\n",
+    "    b_2=b_2-eta*part_b_2\n",
+    "    b_y=b_y-eta*part_b_y\n",
+    "\n",
+    "    #store data\n",
+    "    vector_w_11.append(w_11)\n",
+    "    vector_w_12.append(w_12)\n",
+    "    vector_w_21.append(w_21)\n",
+    "    vector_w_22.append(w_22)\n",
+    "    vector_b_1.append(b_1)\n",
+    "    vector_b_2.append(b_2)\n",
+    "    vector_beta_1.append(beta_1)\n",
+    "    vector_beta_2.append(beta_2)\n",
+    "    vector_b_y.append(b_y)\n",
+    "    vector_loss.append(Loss)\n",
+    "#last iteration result\n",
+    "y_predict=y_bar(sig(zz_1),sig(zz_2),beta_1,beta_2,b_y)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure()\n",
+    "plt.plot(vector_loss)\n",
+    "plt.xlabel('# iteration')\n",
+    "plt.ylabel('Loss')\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure()\n",
+    "plt.scatter(x_1,y_predict,color = \"red\")\n",
+    "plt.scatter(x_1,y,color = \"blue\")\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure()\n",
+    "plt.scatter(x_2,y_predict,color = \"red\")\n",
+    "plt.scatter(x_2,y,color = \"blue\")\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "fig = plt.figure(figsize = (10, 7))\n",
+    "ax = fig.add_subplot(projection='3d')\n",
+    "ax.scatter(x_1, x_2, y, color = \"blue\")\n",
+    "ax.scatter(x_1, x_2, y_predict,color = \"red\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure()\n",
+    "plt.plot(vector_w_11,label='$w_{11}$')\n",
+    "plt.plot(vector_w_12,label='$w_{12}$')\n",
+    "plt.plot(vector_w_21,label='$w_{21}$')\n",
+    "plt.plot(vector_w_22,label='$w_{22}$')\n",
+    "plt.plot(vector_beta_1,label='beta$_{1}$')\n",
+    "plt.plot(vector_beta_2,label='beta$_{2}$')\n",
+    "plt.xlabel('# iteration')\n",
+    "plt.legend()\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure()\n",
+    "plt.plot(vector_b_1,label='$b_{1}$')\n",
+    "plt.plot(vector_b_2,label='$b_{2}$')\n",
+    "plt.plot(vector_b_y,label='$b_{y}$')\n",
+    "plt.legend()\n",
+    "plt.xlabel('# iteration')\n",
+    "plt.show()"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.12.1"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 4
+}
